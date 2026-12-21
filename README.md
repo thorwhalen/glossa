@@ -111,8 +111,8 @@ License: CC BY-SA 3.0. One row per (language × inventory × phoneme), with
 a column per distinctive feature.
 
 **fetch** — pulls
-`https://raw.githubusercontent.com/phoible/dev/master/data/phoible.csv`
-into `data-prep/cache/phoible.csv` (skipped if already on disk).
+`https://raw.githubusercontent.com/phoible/dev/master/data/phoible.csv.zip`
+and unzips it into `data-prep/cache/phoible.csv` (skipped if already on disk).
 
 **parse** — `pd.read_csv` → DataFrame, with a little normalization:
 `Marginal` → bool, `SegmentClass` lowercased, missing `Allophones` → `""`.

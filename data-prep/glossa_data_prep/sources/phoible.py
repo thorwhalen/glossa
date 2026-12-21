@@ -1,6 +1,6 @@
 """PHOIBLE 2.0 source adapter.
 
-Downloads the canonical `phoible.csv` (~2000 languages, ~3000 inventories) and
+Downloads the canonical `phoible.csv.zip`, unzips it to `phoible.csv` (~2000 languages, ~3000 inventories) and
 emits:
 
     out/languages.json         — index of all distinct languages
@@ -14,6 +14,8 @@ Reference: https://phoible.org/  (CC BY-SA 3.0)
 from __future__ import annotations
 
 import json
+import shutil
+import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -22,10 +24,11 @@ import pandas as pd
 import requests
 from tqdm import tqdm
 
-# Canonical CSV — served from the PHOIBLE CLDF dataset on GitHub
+# Canonical CSV, zipped (the repo no longer ships it unzipped) — from the PHOIBLE dev repo on GitHub
 PHOIBLE_CSV_URL = (
-    "https://raw.githubusercontent.com/phoible/dev/master/data/phoible.csv"
+    "https://raw.githubusercontent.com/phoible/dev/master/data/phoible.csv.zip"
 )
+_CSV_NAME = "phoible.csv"
 
 # PHOIBLE feature columns — everything after "source" is a binary/ternary feature
 _NON_FEATURE_COLUMNS = {
@@ -43,23 +46,38 @@ _NON_FEATURE_COLUMNS = {
 }
 
 
-def fetch(cache_dir: Path) -> Path:
-    """Download phoible.csv (cached)."""
+def _inventory_id(raw) -> str:
+    """An inventory id as text: PHOIBLE's ids are strings now (``p0018e``)."""
+    return str(raw).strip()
+
+
+def fetch(cache_dir: Path, *, url: str = PHOIBLE_CSV_URL) -> Path:
+    """Download the zipped PHOIBLE CSV and unzip it to ``cache_dir/phoible.csv`` (cached)."""
     cache_dir.mkdir(parents=True, exist_ok=True)
-    target = cache_dir / "phoible.csv"
+    target = cache_dir / _CSV_NAME
     if target.exists() and target.stat().st_size > 1_000_000:
         return target
-    print(f"Downloading PHOIBLE → {target}")
-    with requests.get(PHOIBLE_CSV_URL, stream=True, timeout=120) as r:
+    archive = cache_dir / f"{_CSV_NAME}.zip"
+    print(f"Downloading PHOIBLE → {archive}")
+    with requests.get(url, stream=True, timeout=120) as r:
         r.raise_for_status()
         total = int(r.headers.get("content-length", 0))
-        with target.open("wb") as f:
+        with archive.open("wb") as f:
             for chunk in tqdm(
                 r.iter_content(chunk_size=1 << 15),
                 total=(total // (1 << 15)) if total else None,
                 unit="chunk",
             ):
                 f.write(chunk)
+    partial = target.with_suffix(".csv.part")  # never leave a half-written csv that looks cached
+    with zipfile.ZipFile(archive) as z:
+        names = [n for n in z.namelist() if n.lower().endswith(".csv")]
+        if len(names) != 1:
+            raise ValueError(f"expected one csv in {archive}, found {z.namelist()}")
+        with z.open(names[0]) as src, partial.open("wb") as out:
+            shutil.copyfileobj(src, out)
+    partial.replace(target)
+    archive.unlink()
     return target
 
 
@@ -101,11 +119,12 @@ def emit(df: pd.DataFrame, out: Path) -> None:
         .reset_index(name="n")
         .sort_values(["ISO6393", "n"], ascending=[True, False])
     )
-    primary_inv_ids: set[int] = set(
-        iso_counts.drop_duplicates("ISO6393", keep="first")["InventoryID"]
-    )
+    primary_inv_ids: set[str] = {
+        _inventory_id(inv_id)
+        for inv_id in iso_counts.drop_duplicates("ISO6393", keep="first")["InventoryID"]
+    }
 
-    def _key_for(iso: str, inv_id: int) -> str:
+    def _key_for(iso: str, inv_id) -> str:
         return iso if inv_id in primary_inv_ids else f"{iso}-{inv_id}"
 
     def _display_name(lang_name: str, dialect: str | None) -> str:
@@ -137,9 +156,9 @@ def emit(df: pd.DataFrame, out: Path) -> None:
         )
         name = str(row0["LanguageName"])
         entry: dict[str, Any] = {
-            "key": _key_for(iso, int(inv_id)),
+            "key": _key_for(iso, _inventory_id(inv_id)),
             "iso": iso,
-            "isPrimary": bool(inv_id in primary_inv_ids),
+            "isPrimary": bool(_inventory_id(inv_id) in primary_inv_ids),
             "name": name,
             "displayName": _display_name(name, dialect),
             "phonemeCount": int(len(grp)),
@@ -193,7 +212,7 @@ def emit(df: pd.DataFrame, out: Path) -> None:
     )
 
     # --- inventories/{key}.json ---
-    written = 0
+    written, wanted = 0, set()
     for (iso, inv_id), grp in tqdm(
         df.groupby(["ISO6393", "InventoryID"]),
         desc="inventories",
@@ -229,23 +248,27 @@ def emit(df: pd.DataFrame, out: Path) -> None:
                 }
             )
         payload = {
-            "key": _key_for(iso, int(inv_id)),
+            "key": _key_for(iso, _inventory_id(inv_id)),
             "iso": iso,
             "glottocode": (
                 row0["Glottocode"]
                 if isinstance(row0["Glottocode"], str) and row0["Glottocode"]
                 else None
             ),
-            "inventoryId": int(inv_id),
-            "isPrimary": bool(int(inv_id) in primary_inv_ids),
+            "inventoryId": _inventory_id(inv_id),
+            "isPrimary": bool(_inventory_id(inv_id) in primary_inv_ids),
             "name": str(row0["LanguageName"]),
             "dialect": dialect,
             "displayName": _display_name(str(row0["LanguageName"]), dialect),
             "source": f"PHOIBLE:{row0['Source']}",
             "phonemes": phonemes,
         }
-        (inv_dir / f"{_key_for(iso, int(inv_id))}.json").write_text(
+        wanted.add(f"{_key_for(iso, _inventory_id(inv_id))}.json")
+        (inv_dir / f"{_key_for(iso, _inventory_id(inv_id))}.json").write_text(
             json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8"
         )
         written += 1
+    for stale in inv_dir.glob("*.json"):  # keys of an older PHOIBLE release
+        if stale.name not in wanted:
+            stale.unlink()
     print(f"wrote inventories/    ({written} files)")
