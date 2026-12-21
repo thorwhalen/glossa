@@ -9,8 +9,8 @@ import { IpaVowelChart } from '../features/chart/IpaVowelChart';
 // PHOIBLE inventory happens to be largest for that ISO.
 // Keep the ISO set in sync with data-prep/.../wikipron.py SUGGESTED_ISOS.
 const SUGGESTED = [
-  'eng-2252', // English — English (RP)
-  'eng-2175', // English (American) — Western / Mid-Western US
+  'eng-p7ec68', // English — English (RP)
+  'eng-peba87', // English (American) — Western / Mid-Western US
   'fra',
   'spa',
   'deu',
@@ -80,7 +80,7 @@ export function Home() {
           <>
             <ul className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-3">
               {SUGGESTED.map((keyOrIso) => {
-                // Resolve by exact key first (e.g. `eng-2252`), then fall back
+                // Resolve by exact key first (e.g. `eng-p7ec68`), then fall back
                 // to the primary inventory for an ISO.
                 const lang =
                   data.languages.find((l) => l.key === keyOrIso) ??

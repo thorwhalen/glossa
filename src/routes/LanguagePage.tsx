@@ -54,7 +54,7 @@ export function LanguagePage() {
 
   // Lexicon / grapheme-phoneme data is keyed by ISO (not inventory) because
   // WikiPron aggregates across variants. We read the ISO off the loaded
-  // inventory so deep-links to `/lang/eng-2175` still get English lexicon data.
+  // inventory so deep-links to `/lang/eng-peba87` still get English lexicon data.
   const actualIso = data?.iso;
   const { data: lexicon } = useLexicon(actualIso);
   const { data: gp } = useGraphemePhoneme(actualIso);
