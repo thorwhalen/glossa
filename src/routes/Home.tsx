@@ -6,7 +6,7 @@ import { IpaVowelChart } from '../features/chart/IpaVowelChart';
 
 // Suggested languages for the landing page. Entries are inventory keys, so
 // we can pick a specific variant (e.g. British RP) instead of whatever
-// PHOIBLE inventory happens to be largest for that ISO.
+// PHOIBLE inventory happens to be primary for that ISO.
 // Keep the ISO set in sync with data-prep/.../wikipron.py SUGGESTED_ISOS.
 const SUGGESTED = [
   'eng-p7ec68', // English — English (RP)

@@ -118,7 +118,7 @@ and unzips it into `data-prep/cache/phoible.csv` (skipped if already on disk).
 `Marginal` → bool, `SegmentClass` lowercased, missing `Allophones` → `""`.
 
 **emit** — for each ISO 639-3 code, find every inventory PHOIBLE has
-(English has 7: RP, American, NZ, Tyneside, …), key the largest as the
+(English has 7: RP, American, NZ, Tyneside, …), key one (the previous primary while it can be told apart, else the largest) as the
 *primary* (`key = iso`), and all the others as `key = "{iso}-{invId}"`.
 Writes:
 
@@ -250,7 +250,7 @@ data sources.
 ## Known limitations
 
 - **Multiple inventories per ISO** — PHOIBLE often has several inventories per
-  language (e.g. English has ~5–7). The largest is chosen as primary;
+  language (e.g. English has ~5–7). One is primary (the previous one, else the largest);
   surfacing the choice in the UI is planned.
 - **Language metadata is thin** — family, coordinates, macroarea are `null`
   until the Glottolog source adapter lands.

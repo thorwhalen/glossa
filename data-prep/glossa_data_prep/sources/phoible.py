@@ -6,8 +6,8 @@ emits:
     out/languages.json         — index of all distinct languages
     out/inventories/{iso}.json — per-language phoneme inventory
 
-We prefer one inventory per ISO 639-3 code (the largest/most complete one) for
-v1; the UI can surface inventory choice later.
+We prefer one inventory per ISO 639-3 code as primary (see `_primaries`)
+for v1; the UI can surface inventory choice later.
 
 Reference: https://phoible.org/  (CC BY-SA 3.0)
 """
@@ -49,6 +49,63 @@ _NON_FEATURE_COLUMNS = {
 def _inventory_id(raw) -> str:
     """An inventory id as text: PHOIBLE's ids are strings now (``p0018e``)."""
     return str(raw).strip()
+
+
+def _dialect(raw) -> str | None:
+    """A ``SpecificDialect`` cell as text, ``None`` when empty."""
+    return raw.strip() or None if isinstance(raw, str) else None
+
+
+def _carried_over(previous: dict, rows: dict[str, dict]) -> str | None:
+    """The id in ``rows`` of the inventory a previous run wrote as primary, if it can be told.
+
+    By id; else (ids changed form between releases) by source and dialect, narrowed by
+    language name, then by the exact set of segments, while more than one is left.
+    """
+    if (old_id := str(previous.get("inventoryId"))) in rows:
+        return old_id
+    left = [i for i, r in rows.items() if (r["source"], r["dialect"]) == (previous.get("source"), previous.get("dialect"))]
+    for field, old in (
+        ("name", previous.get("name")),
+        ("segments", {p.get("segment") for p in previous.get("phonemes", [])}),
+    ):
+        if len(left) > 1:
+            left = [i for i in left if rows[i][field] == old]
+    return left[0] if len(left) == 1 else None
+
+
+def _primaries(df: pd.DataFrame, inv_dir: Path) -> set[str]:
+    """The primary inventory id of each ISO code.
+
+    In order:
+
+    1. the previous primary (``inv_dir/{iso}.json``, from the last run into the same
+       folder) while it can be told apart (:func:`_carried_over`), so ``/lang/{iso}``
+       keeps meaning the same variant; an ISO that loses it is printed.
+    2. else the inventory with the most rows;
+    3. among equals, one that names no specific dialect;
+    4. then the smallest id, so that a run is reproducible.
+    """
+    chosen: set[str] = set()
+    for iso, group in df.groupby("ISO6393"):
+        rows = {
+            _inventory_id(inv_id): {
+                "n": len(g),
+                "source": f"PHOIBLE:{g.iloc[0]['Source']}",
+                "dialect": _dialect(g.iloc[0]["SpecificDialect"]),
+                "name": str(g.iloc[0]["LanguageName"]),
+                "segments": {str(p) for p in g["Phoneme"]},
+            }
+            for inv_id, g in group.groupby("InventoryID")
+        }
+        previous_file = inv_dir / f"{iso}.json"
+        if previous_file.is_file():
+            if kept := _carried_over(json.loads(previous_file.read_text(encoding="utf-8")), rows):
+                chosen.add(kept)
+                continue
+            print(f"primary of {iso!r} changes: the previous one is gone or ambiguous")
+        chosen.add(min(rows, key=lambda i: (-rows[i]["n"], rows[i]["dialect"] is not None, i)))
+    return chosen
 
 
 def fetch(cache_dir: Path, *, url: str = PHOIBLE_CSV_URL) -> Path:
@@ -95,11 +152,14 @@ def parse(raw_path: Path) -> pd.DataFrame:
 def emit(df: pd.DataFrame, out: Path) -> None:
     """Write languages.json + inventories/{key}.json.
 
+    Which inventory of a language is primary is chosen by :func:`_primaries`: the previous
+    one while it exists, else the largest (ties: no specific dialect, then id).
+
     PHOIBLE often has multiple inventories per ISO 639-3 code (e.g. English
     has 7 covering RP, American, NZ, Tyneside, etc.). We surface ALL of them
     so the user can find "American English" by name. Keying:
 
-    - `key = iso`                 for the *primary* (largest) inventory of
+    - `key = iso`                 for the *primary* inventory of
                                   that ISO. Keeps `/lang/eng` pointing at
                                   the canonical variant.
     - `key = "{iso}-{invId}"`     for all other inventories of that ISO.
@@ -112,17 +172,7 @@ def emit(df: pd.DataFrame, out: Path) -> None:
 
     feature_cols = [c for c in df.columns if c not in _NON_FEATURE_COLUMNS]
 
-    # For each ISO, the InventoryID with the most rows is "primary".
-    iso_counts = (
-        df.groupby(["ISO6393", "InventoryID"])
-        .size()
-        .reset_index(name="n")
-        .sort_values(["ISO6393", "n"], ascending=[True, False])
-    )
-    primary_inv_ids: set[str] = {
-        _inventory_id(inv_id)
-        for inv_id in iso_counts.drop_duplicates("ISO6393", keep="first")["InventoryID"]
-    }
+    primary_inv_ids = _primaries(df, inv_dir)  # reads the previous run before it is overwritten
 
     def _key_for(iso: str, inv_id) -> str:
         return iso if inv_id in primary_inv_ids else f"{iso}-{inv_id}"
