@@ -7,7 +7,7 @@ import { z } from 'zod';
 export const LanguageSummarySchema = z.object({
   /**
    * URL-safe identifier for this specific inventory. Equals the ISO 639-3
-   * code for the primary (largest) inventory of each language, or
+   * code for the primary inventory of each language, or
    * `{iso}-{inventoryId}` for additional inventories. PHOIBLE has multiple
    * inventories per ISO (e.g. ~9 variants of English), and `key` lets us
    * surface all of them without collapsing them under one banner.
