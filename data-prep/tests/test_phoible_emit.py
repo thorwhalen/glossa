@@ -76,3 +76,10 @@ def test_equal_source_and_dialect_are_told_apart_by_segments(tmp_path):
     old = {"inventoryId": "896", "source": "PHOIBLE:x", "dialect": None, "name": "Aaa"}
     previous.write_text(json.dumps(old | {"phonemes": [{"segment": f"p2{k}"} for k in range(3)]}))
     assert _primaries(frame, tmp_path) == {"p2"}
+
+
+def test_min_nans_code_is_not_read_as_missing(tmp_path):
+    path = tmp_path / "raw.csv"
+    path.write_text("ISO6393,Marginal,SegmentClass,Allophones\nnan,,consonant,\nNA,,vowel,\n,,vowel,\n")
+    codes = parse(path)["ISO6393"]
+    assert codes[0] == "nan" and codes[1:].isna().all()

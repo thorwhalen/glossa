@@ -141,6 +141,10 @@ def fetch(cache_dir: Path, *, url: str = PHOIBLE_CSV_URL) -> Path:
 def parse(raw_path: Path) -> pd.DataFrame:
     """Load the PHOIBLE CSV into a DataFrame."""
     df = pd.read_csv(raw_path, low_memory=False)
+    # 'nan' is Min Nan's ISO 639-3 code, which read_csv takes for a missing value
+    df["ISO6393"] = pd.read_csv(
+        raw_path, usecols=["ISO6393"], keep_default_na=False, na_values=["", "NA"]
+    )["ISO6393"]
     # Normalize a few columns
     df["Marginal"] = df["Marginal"].fillna(False).astype(bool)
     df["SegmentClass"] = df["SegmentClass"].fillna("other").str.lower()
