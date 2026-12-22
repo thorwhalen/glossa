@@ -6,8 +6,8 @@ emits:
     out/languages.json         — index of all distinct languages
     out/inventories/{iso}.json — per-language phoneme inventory
 
-We prefer one inventory per ISO 639-3 code (the largest/most complete one) for
-v1; the UI can surface inventory choice later.
+We prefer one inventory per ISO 639-3 code as primary (see `_primaries`)
+for v1; the UI can surface inventory choice later.
 
 Reference: https://phoible.org/  (CC BY-SA 3.0)
 """
@@ -56,15 +56,32 @@ def _dialect(raw) -> str | None:
     return raw.strip() or None if isinstance(raw, str) else None
 
 
+def _carried_over(previous: dict, rows: dict[str, dict]) -> str | None:
+    """The id in ``rows`` of the inventory a previous run wrote as primary, if it can be told.
+
+    By id; else (ids changed form between releases) by source and dialect, narrowed by
+    language name, then by the exact set of segments, while more than one is left.
+    """
+    if (old_id := str(previous.get("inventoryId"))) in rows:
+        return old_id
+    left = [i for i, r in rows.items() if (r["source"], r["dialect"]) == (previous.get("source"), previous.get("dialect"))]
+    for field, old in (
+        ("name", previous.get("name")),
+        ("segments", {p.get("segment") for p in previous.get("phonemes", [])}),
+    ):
+        if len(left) > 1:
+            left = [i for i in left if rows[i][field] == old]
+    return left[0] if len(left) == 1 else None
+
+
 def _primaries(df: pd.DataFrame, inv_dir: Path) -> set[str]:
     """The primary inventory id of each ISO code.
 
     In order:
 
     1. the previous primary (``inv_dir/{iso}.json``, from the last run into the same
-       folder), when that inventory still exists: matched by id, else by source and
-       dialect when exactly one inventory has both (ids changed form between releases).
-       So ``/lang/{iso}`` keeps meaning the same variant.
+       folder) while it can be told apart (:func:`_carried_over`), so ``/lang/{iso}``
+       keeps meaning the same variant; an ISO that loses it is printed.
     2. else the inventory with the most rows;
     3. among equals, one that names no specific dialect;
     4. then the smallest id, so that a run is reproducible.
@@ -72,21 +89,22 @@ def _primaries(df: pd.DataFrame, inv_dir: Path) -> set[str]:
     chosen: set[str] = set()
     for iso, group in df.groupby("ISO6393"):
         rows = {
-            _inventory_id(inv_id): (len(g), f"PHOIBLE:{g.iloc[0]['Source']}", _dialect(g.iloc[0]["SpecificDialect"]))
+            _inventory_id(inv_id): {
+                "n": len(g),
+                "source": f"PHOIBLE:{g.iloc[0]['Source']}",
+                "dialect": _dialect(g.iloc[0]["SpecificDialect"]),
+                "name": str(g.iloc[0]["LanguageName"]),
+                "segments": {str(p) for p in g["Phoneme"]},
+            }
             for inv_id, g in group.groupby("InventoryID")
         }
         previous_file = inv_dir / f"{iso}.json"
         if previous_file.is_file():
-            old = json.loads(previous_file.read_text(encoding="utf-8"))
-            old_id = str(old.get("inventoryId"))
-            same = [i for i, (_, source, dialect) in rows.items() if (source, dialect) == (old.get("source"), old.get("dialect"))]
-            if old_id in rows:
-                chosen.add(old_id)
+            if kept := _carried_over(json.loads(previous_file.read_text(encoding="utf-8")), rows):
+                chosen.add(kept)
                 continue
-            if len(same) == 1:
-                chosen.add(same[0])
-                continue
-        chosen.add(min(rows, key=lambda i: (-rows[i][0], rows[i][2] is not None, i)))
+            print(f"primary of {iso!r} changes: the previous one is gone or ambiguous")
+        chosen.add(min(rows, key=lambda i: (-rows[i]["n"], rows[i]["dialect"] is not None, i)))
     return chosen
 
 

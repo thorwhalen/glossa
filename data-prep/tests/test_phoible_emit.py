@@ -47,9 +47,9 @@ def test_emit_keys_primary_and_files_from_string_ids(tmp_path):
 def _rows(*inventories):
     return pd.DataFrame(
         [
-            {"ISO6393": "aaa", "InventoryID": inv, "Source": source, "SpecificDialect": dialect}
+            {"ISO6393": "aaa", "InventoryID": inv, "Source": source, "SpecificDialect": dialect, "LanguageName": "Aaa", "Phoneme": f"{inv}{k}"}
             for inv, source, dialect, n in inventories
-            for _ in range(n)
+            for k in range(n)
         ]
     )
 
@@ -68,3 +68,11 @@ def test_the_previous_primary_is_kept_while_it_exists(tmp_path):
     assert _primaries(frame, tmp_path) == {"p2"}
     previous.write_text(json.dumps({"inventoryId": "9", "source": "PHOIBLE:gone", "dialect": None}))
     assert _primaries(frame, tmp_path) == {"p1"}
+
+
+def test_equal_source_and_dialect_are_told_apart_by_segments(tmp_path):
+    frame = _rows(("p1", "x", None, 5), ("p2", "x", None, 3))
+    previous = tmp_path / "aaa.json"
+    old = {"inventoryId": "896", "source": "PHOIBLE:x", "dialect": None, "name": "Aaa"}
+    previous.write_text(json.dumps(old | {"phonemes": [{"segment": f"p2{k}"} for k in range(3)]}))
+    assert _primaries(frame, tmp_path) == {"p2"}
