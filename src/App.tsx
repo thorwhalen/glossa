@@ -20,6 +20,7 @@ export default function App() {
         <Route path="/languages" element={<Languages />} />
         <Route path="/lang/:iso" element={<LanguagePage />} />
         <Route path="/lang/:iso/phoneme/:symbol" element={<LanguagePage />} />
+        <Route path="/lang/:iso/grapheme/:symbol" element={<LanguagePage />} />
         <Route
           path="/compare/:iso"
           element={

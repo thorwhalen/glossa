@@ -4,6 +4,11 @@ import { useInventory, useLanguagesIndex } from '../hooks/useData';
 import { useAudio } from '../hooks/useAudio';
 import { IpaConsonantChart } from '../features/chart/IpaConsonantChart';
 import { IpaVowelChart } from '../features/chart/IpaVowelChart';
+import {
+  buildInventoryOverlay,
+  segmentForBase,
+} from '../lib/ipa/inventoryOverlay';
+import type { Inventory } from '../schemas';
 
 /**
  * Compare two languages' phoneme inventories side by side. The primary
@@ -120,8 +125,6 @@ export function ComparePage() {
             </h2>
             <HighlightedChart
               inventory={a.data}
-              own={aSet}
-              other={bSet}
               onSelect={play}
             />
           </section>
@@ -132,8 +135,6 @@ export function ComparePage() {
             </h2>
             <HighlightedChart
               inventory={b.data}
-              own={bSet}
-              other={aSet}
               onSelect={play}
             />
           </section>
@@ -155,25 +156,26 @@ export function ComparePage() {
 
 function HighlightedChart({
   inventory,
-  own,
-  other,
   onSelect,
 }: {
-  inventory: import('../schemas').Inventory;
-  own: Set<string>;
-  other: Set<string>;
+  inventory: Inventory;
   onSelect: (s: string) => void;
 }) {
-  // We overlay the full chart but dim segments not in `own`. For shared
-  // segments we could render a marker in the future; v1 just highlights
-  // the language's own inventory.
-  void other;
-  void inventory;
+  // The chart has plain symbols only, so an inventory's `t̪` or `eː` lights the
+  // tile `t` or `e`, as on the language page.
+  const overlay = useMemo(() => buildInventoryOverlay(inventory), [inventory]);
+  const select = (base: string) => onSelect(segmentForBase(overlay, base));
   return (
     <div className="rounded-lg border border-neutral-200 bg-white p-4 shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
-      <IpaConsonantChart activeSegments={own} onSelect={onSelect} />
+      <IpaConsonantChart
+        activeSegments={overlay.activeBases}
+        onSelect={select}
+      />
       <div className="mt-4 border-t border-neutral-200 pt-4 dark:border-neutral-800">
-        <IpaVowelChart activeSegments={own} onSelect={onSelect} />
+        <IpaVowelChart
+          activeSegments={overlay.activeBases}
+          onSelect={select}
+        />
       </div>
     </div>
   );

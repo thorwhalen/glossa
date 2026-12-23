@@ -18,6 +18,7 @@ import { FunFacts } from '../features/fun-facts/FunFacts';
 import { Tabs } from '../components/Tabs';
 import {
   buildInventoryOverlay,
+  segmentForBase,
   type InventoryOverlay,
 } from '../lib/ipa/inventoryOverlay';
 import type { LanguageSummary } from '../schemas';
@@ -91,12 +92,6 @@ export function LanguagePage() {
 
   const decodedSymbol = symbol ? decodeURIComponent(symbol) : null;
   const hasLexicon = Boolean(lexicon);
-
-  const resolveChartClick = (base: string): string => {
-    if (!overlay) return base;
-    const variants = overlay.baseToInventory.get(base);
-    return variants && variants.length > 0 ? variants[0] : base;
-  };
 
   const selectPhoneme = (seg: string) => {
     if (!key) return;
@@ -189,7 +184,7 @@ export function LanguagePage() {
             <>
               <ChartView
                 overlay={overlay}
-                onBaseClick={(base) => selectPhoneme(resolveChartClick(base))}
+                onBaseClick={(base) => selectPhoneme(segmentForBase(overlay, base))}
                 onDirectClick={selectPhoneme}
               />
               <FunFacts
