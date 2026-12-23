@@ -57,7 +57,11 @@ const FILES: Record<string, unknown> = {
   },
 };
 
+const play = vi.fn();
 beforeEach(() => {
+  // jsdom plays no sound.
+  play.mockReset();
+  useAudioStore.setState({ play });
   // jsdom has none, and the shell reads the colour scheme from it.
   vi.stubGlobal('matchMedia', () => ({ matches: false }));
   vi.stubGlobal('fetch', async (url: string) => {
@@ -93,8 +97,16 @@ it('a click on a grapheme opens its panel over the Graphemes tab', async () => {
   const panel = await screen.findByRole('dialog', { name: 'Grapheme mm' });
   expect(within(panel).getByText(/emme/)).toBeTruthy();
   await user.click(within(panel).getByRole('button', { name: 'close' }));
+  await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   // The page behind is the same one, still on its Graphemes tab.
   expect(screen.getByRole('button', { name: /mm/ })).toBeTruthy();
+});
+
+it('a click on a chart tile opens the sound the inventory has there', async () => {
+  const user = userEvent.setup();
+  open('/lang/aaa');
+  await user.click(await screen.findByRole('button', { name: /^phoneme t \(/ }));
+  expect((await screen.findByRole('dialog')).textContent).toContain('t̪');
 });
 
 it('the address of a grapheme opens on its panel', async () => {
@@ -103,8 +115,6 @@ it('the address of a grapheme opens on its panel', async () => {
 });
 
 it('comparing lights a tile for a sound the inventory writes with a mark, and a click plays that sound', async () => {
-  const play = vi.fn();
-  useAudioStore.setState({ play });
   const user = userEvent.setup();
   open('/compare/aaa?with=bbb');
   // One consonant chart per language: the first is Aish's, the second Beeish's.
