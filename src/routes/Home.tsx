@@ -10,7 +10,7 @@ export function Home() {
   const { data, isLoading, error } = useLanguagesIndex();
   const { play } = useAudio();
   const suggested = useMemo(
-    () => resolveSuggestions(data?.languages ?? []),
+    () => (data ? resolveSuggestions(data.languages) : []),
     [data]
   );
 
