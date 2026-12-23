@@ -54,6 +54,9 @@ export function resolveSuggestions(
           l.name === wanted.name &&
           (wanted.dialect === undefined || l.dialect === wanted.dialect)
       );
+    if (wanted && !variant) {
+      console.warn(`No "${wanted.name}" (${wanted.dialect ?? 'any dialect'}) to suggest`);
+    }
     const lang = variant ?? languages.find((l) => l.iso === iso && l.isPrimary);
     if (lang) found.add(lang);
     else console.warn(`No inventory for the suggested language "${iso}"`);

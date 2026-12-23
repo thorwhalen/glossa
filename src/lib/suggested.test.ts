@@ -29,16 +29,20 @@ it.each([
   ['eng-2252', 'eng-2175'],
   ['eng-p7ec68', 'eng-peba87'],
 ])('finds both English variants when their keys are %s and %s', (british, american) => {
+  const warn = vi.spyOn(console, 'warn');
   expect(keys([...english(british, american), ...others])).toEqual([
     british,
     american,
     ...others.map((l) => l.key),
   ]);
+  expect(warn).not.toHaveBeenCalled();
 });
 
-it('suggests the primary English, once, when the variants are not there', () => {
+it('suggests the primary English, once and aloud, when the variants are not there', () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
   expect(keys([row('eng', 'English (New Zealand)'), ...others])[0]).toBe('eng');
   expect(keys([row('eng', 'English (New Zealand)'), ...others])[1]).toBe('fra');
+  expect(warn.mock.calls.flat().join()).toContain('"English" (English (RP))');
 });
 
 it('says which suggested language the data lacks', () => {
