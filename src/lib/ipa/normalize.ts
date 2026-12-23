@@ -51,8 +51,11 @@ const COMBINING_DIACRITICS: Record<string, string> = {
  */
 export function normalize(segment: string): string {
   let base = segment.normalize('NFD');
-  // Drop combining marks in the known diacritic range.
-  base = base.replace(/[\u0300-\u036F]/g, '');
+  // Drop combining marks in the known diacritic range, but not the cedilla of
+  // `ç`: decomposed it looks like a mark on `c`, which is another sound.
+  base = base
+    .replace(/c[\u0300-\u036F]*?\u0327/g, 'ç')
+    .replace(/[\u0300-\u036F]/g, '');
   // Drop spacing modifier letters we classify as diacritics (length, stress,
   // modifier letters). We DON'T strip arbitrary U+02B0..02FF because that
   // range also contains real IPA letters (e.g. ˢ, ʃ-like glyphs).

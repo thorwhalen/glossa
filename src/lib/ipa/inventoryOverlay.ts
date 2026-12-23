@@ -102,6 +102,14 @@ export function buildInventoryOverlay(inventory: Inventory): InventoryOverlay {
   };
 }
 
+/**
+ * The inventory segment a chart tile stands for: its first variant (`t` → `t̪`
+ * in Swedish), or the tile's own symbol when the inventory has none.
+ */
+export function segmentForBase(overlay: InventoryOverlay, base: string): string {
+  return overlay.baseToInventory.get(base)?.[0] ?? base;
+}
+
 function pushToMap<K, V>(map: Map<K, V[]>, key: K, value: V) {
   const list = map.get(key) ?? [];
   list.push(value);
