@@ -1,40 +1,18 @@
+import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguagesIndex } from '../hooks/useData';
 import { useAudio } from '../hooks/useAudio';
 import { IpaConsonantChart } from '../features/chart/IpaConsonantChart';
 import { IpaVowelChart } from '../features/chart/IpaVowelChart';
-
-// Suggested languages for the landing page. Entries are inventory keys, so
-// we can pick a specific variant (e.g. British RP) instead of whatever
-// PHOIBLE inventory happens to be primary for that ISO.
-// Keep the ISO set in sync with data-prep/.../wikipron.py SUGGESTED_ISOS.
-const SUGGESTED = [
-  'eng-p7ec68', // English — English (RP)
-  'eng-peba87', // English (American) — Western / Mid-Western US
-  'fra',
-  'spa',
-  'deu',
-  'ita',
-  'jpn',
-  // 'kor' omitted — WikiPron's Hangul alignment produces ~1 usable pair;
-  // Mapping & Graphemes tabs would show the empty-state placeholder. Still
-  // reachable via search if someone wants the phoneme inventory.
-  'cmn',
-  'arb',
-  'rus',
-  'hin',
-  'por',
-  'nld',
-  'tur',
-  'pol',
-  'swe',
-  'hrv',
-  'srp',
-];
+import { resolveSuggestions } from '../lib/suggested';
 
 export function Home() {
   const { data, isLoading, error } = useLanguagesIndex();
   const { play } = useAudio();
+  const suggested = useMemo(
+    () => (data ? resolveSuggestions(data.languages) : []),
+    [data]
+  );
 
   return (
     <main className="mx-auto max-w-5xl px-6 py-12">
@@ -79,15 +57,7 @@ export function Home() {
         {data && (
           <>
             <ul className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-3">
-              {SUGGESTED.map((keyOrIso) => {
-                // Resolve by exact key first (e.g. `eng-p7ec68`), then fall back
-                // to the primary inventory for an ISO.
-                const lang =
-                  data.languages.find((l) => l.key === keyOrIso) ??
-                  data.languages.find(
-                    (l) => l.iso === keyOrIso && l.isPrimary
-                  );
-                if (!lang) return null;
+              {suggested.map((lang) => {
                 // For variant-specific suggestions, show the dialect in place
                 // of the generic name so users can tell them apart at a glance.
                 const label = lang.isPrimary

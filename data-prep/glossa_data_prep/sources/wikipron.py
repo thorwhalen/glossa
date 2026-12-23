@@ -28,7 +28,7 @@ import requests
 from tqdm import tqdm
 
 # ISO 639-3 codes we pull WikiPron lexicons for — must stay in sync with
-# src/routes/Home.tsx SUGGESTED.
+# src/lib/suggested.ts SUGGESTED.
 SUGGESTED_ISOS = [
     "eng",
     "fra",
