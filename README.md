@@ -205,7 +205,7 @@ merges after the automatic pipeline runs. Shape TBD but roughly:
 ```json
 // data-prep/overlays/eng.json
 {
-  "preferredInventoryId": 2175,
+  "preferredInventory": { "name": "English (American)" },
   "addMappings":    [{ "grapheme": "sh", "phoneme": "ʃ", "examples": ["ship"] }],
   "removeMappings": [{ "grapheme": "s",  "phoneme": "ʃ" },
                      { "grapheme": "h",  "phoneme": "ʃ" }],
