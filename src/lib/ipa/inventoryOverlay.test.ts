@@ -15,6 +15,7 @@ it('normalize strips marks and length, and keeps ç apart from c', () => {
   expect(normalize('çː')).toBe('ç');
   expect(normalize('ç̟ʷ'.normalize('NFD'))).toBe('ç');
   expect(normalize('c̟')).toBe('c');
+  expect(normalize('c\u0334\u0327')).toBe('ç'); // another mark between c and its cedilla
 });
 
 it('a long ç lights the ç tile, not the c tile', () => {
